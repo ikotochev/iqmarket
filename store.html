@@ -185,6 +185,7 @@ window.__iqmInstall=null;window.addEventListener('beforeinstallprompt',function(
   /* инсталиране като приложение (PWA) */
   .installbar{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--brand);border-radius:12px;padding:10px 12px;margin-bottom:14px}
   .installbar[hidden]{display:none}
+  .badge[hidden]{display:none}   /* .badge{display:grid} иначе отменя hidden → „0“ се виждаше винаги */
   .installbar img{width:40px;height:40px;border-radius:10px;flex:none}
   .installbar .itxt{flex:1;min-width:0;font-size:.88rem;color:var(--ink-soft);line-height:1.4}
   .installbar .itxt strong{color:var(--ink);display:block;font-size:.95rem}
@@ -271,10 +272,10 @@ window.__iqmInstall=null;window.addEventListener('beforeinstallprompt',function(
   .toolbar .side.open .catlist{left:0;right:0}
   .paysel.themes{display:grid;grid-template-columns:1fr 1fr}
   /* ★ Моят магазин в горната лента */
-  #favBtn{font-size:1rem}
-  #favBtn .lbl2{margin-left:6px}
-  #favBtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
-  @media(max-width:600px){#favBtn .lbl2{display:none}}
+  #favBtn,#recBtn{font-size:1rem}
+  #favBtn .lbl2,#recBtn .lbl2{margin-left:6px}
+  #favBtn.on,#recBtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  @media(max-width:600px){#favBtn .lbl2,#recBtn .lbl2{display:none}}
   @media(max-width:420px){.cart-btn .lbl{display:none}}   /* тесен телефон: кошницата само с иконата и брояча, за да се побере ★ */
   /* „Външен вид“ → фон */
   .bgs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
@@ -307,6 +308,7 @@ var _v=localStorage.getItem(_d?'iqm_bgv_dark':'iqm_bgv_light');if(_v){_v=JSON.pa
     </a>
     <span class="spacer"></span>
     <button class="hbtn cart-btn" id="newsBtn" title="Известия и анкети">🔔<span class="badge" id="newsBadge" hidden>0</span></button>
+    <button class="hbtn" id="recBtn" title="Рецепти" aria-label="Рецепти" style="display:none">🍲<span class="lbl2">Рецепти</span></button>
     <button class="hbtn" id="favBtn" title="Моят магазин" aria-label="Моят магазин">★<span class="lbl2">Моят магазин</span></button>
     <button class="hbtn" id="accountBtn">Вход</button>
     <button class="hbtn cart-btn" id="cartBtn" aria-label="Кошница">🛒 <span class="lbl">Кошница</span>
@@ -484,9 +486,10 @@ async function loadCatalog(){
   syncCartWithCatalog();
   const set=[...new Set(PRODUCTS.map(p=>p.category).filter(Boolean))].sort();
   await loadRecipes();
-  const rc=(RECIPES.length&&!HIDDEN.includes(RECIPE_CAT))?[RECIPE_CAT]:[];
-  CATS=['Всички',...rc,...Object.keys(BRAND_TABS),...set];
-  if(location.hash==='#recepti'&&rc.length) CAT=RECIPE_CAT;   // пряка връзка: store.html#recepti
+  const hasRec=RECIPES.length>0&&!HIDDEN.includes(RECIPE_CAT);
+  $('recBtn').style.display=hasRec?'':'none';               // „🍲 Рецепти“ е бутон в горната лента (до „★“)
+  CATS=['Всички',...Object.keys(BRAND_TABS),...set];
+  if(location.hash==='#recepti'&&hasRec) CAT=RECIPE_CAT;   // пряка връзка: store.html#recepti
   $('status').style.display='none';
   renderCats(); renderGrid();
   mergeServerCart();
@@ -495,6 +498,7 @@ function renderCats(){
   const counts={}; PRODUCTS.forEach(p=>counts[p.category]=(counts[p.category]||0)+1);
   const list = CATS;   // „★ Моят магазин“ е бутон в горната лента
   const fb=$('favBtn'); if(fb) fb.classList.toggle('on',CAT===FAV_CAT);
+  const rb=$('recBtn'); if(rb) rb.classList.toggle('on',CAT===RECIPE_CAT);
   $('cats').innerHTML=list.map(c=>{
     const n= c===FAV_CAT? FAVS.size : c===RECIPE_CAT? RECIPES.length : (c==='Всички'?PRODUCTS.length:(BRAND_TABS[c]?PRODUCTS.filter(p=>inCat(p,c)).length:(counts[c]||0)));
     const emo= c===FAV_CAT? '' : (BRAND_TABS[c]?BRAND_TABS[c].emoji:(CAT_EMOJI[c]||'🏷️'));
@@ -1529,6 +1533,11 @@ $('catBtn').onclick=()=>setCatMenu(!catMenuOpen());
 $('favBtn').onclick=()=>{
   if(!PROFILE){toast('Влез, за да виждаш „Моят магазин“');authModal('login');return;}
   CAT = CAT===FAV_CAT ? 'Всички' : FAV_CAT;      // второ натискане → обратно към всички
+  SEARCH=''; $('search').value=''; setCatMenu(false);
+  renderCats(); renderGrid(); window.scrollTo({top:0,behavior:'smooth'});
+};
+$('recBtn').onclick=()=>{
+  CAT = CAT===RECIPE_CAT ? 'Всички' : RECIPE_CAT;   // второ натискане → обратно към всички
   SEARCH=''; $('search').value=''; setCatMenu(false);
   renderCats(); renderGrid(); window.scrollTo({top:0,behavior:'smooth'});
 };
