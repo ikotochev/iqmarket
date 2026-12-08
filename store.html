@@ -101,6 +101,10 @@ window.__iqmInstall=null;window.addEventListener('beforeinstallprompt',function(
   .rcard .rsum{font-size:.8rem;color:var(--brand);font-weight:700}
   .rdraft{position:absolute;top:6px;left:6px;background:#C0392B;color:#fff;font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:8px}
   .rhead{font-size:3.4rem;text-align:center;padding:14px 0 4px;background:var(--surface-2);border-radius:12px}
+  .rphoto{aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+  .rphoto img{width:100%;height:100%;object-fit:cover;display:block}
+  .rcredit{font-size:.7rem;color:var(--ink-faint);margin-top:4px;line-height:1.4}
+  .rcredit a{color:inherit}
   .rmeta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
   .rmeta span{font-size:.8rem;border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--ink-soft)}
   .rsec{font-weight:800;margin:18px 0 6px;font-size:1rem}
@@ -563,7 +567,7 @@ function renderGrid(){
 async function loadRecipes(){
   try{
     const {data,error}=await sb.from('recipes')
-      .select('id,title,summary,emoji,servings,time_min,difficulty,steps,tips,is_published,sort_order,recipe_items(pos,label,amount,product_id,cart_qty,optional,pantry)')
+      .select('id,title,summary,emoji,image_url,image_credit,image_license,image_license_url,image_source_url,servings,time_min,difficulty,steps,tips,is_published,sort_order,recipe_items(pos,label,amount,product_id,cart_qty,optional,pantry)')
       .order('sort_order',{ascending:true,nullsFirst:false}).order('title');
     if(error)throw error;
     RECIPES=(data||[]).map(r=>({...r,recipe_items:(r.recipe_items||[]).sort((a,b)=>a.pos-b.pos)}));
@@ -591,7 +595,7 @@ function renderRecipes(){
     const t=rTotals(r);
     const meta=[r.time_min?`⏱ ${r.time_min} мин`:'',r.servings?`👥 ${r.servings} порции`:''].filter(Boolean).join(' · ');
     return `<div class="card rcard">
-      <div class="img" data-recipe="${r.id}">${escapeHtml(r.emoji||'🍲')}${r.is_published?'':'<span class="rdraft">Чернова</span>'}</div>
+      <div class="img" data-recipe="${r.id}">${r.image_url?`<img src="${escapeHtml(r.image_url)}" loading="lazy" alt="${escapeHtml(r.title)}">`:escapeHtml(r.emoji||'🍲')}${r.is_published?'':'<span class="rdraft">Чернова</span>'}</div>
       <div class="body">
         <div class="name" data-recipe="${r.id}">${escapeHtml(r.title)}</div>
         <div class="meta">${meta}${r.difficulty?' · '+escapeHtml(r.difficulty):''}</div>
@@ -600,6 +604,16 @@ function renderRecipes(){
       </div></div>`;
   }).join('');
   $('grid').querySelectorAll('[data-recipe]').forEach(b=>b.onclick=()=>openRecipe(b.dataset.recipe));
+}
+// ред за автора на снимката (лицензите CC BY / BY-SA го изискват)
+function rCredit(r){
+  const url=u=>/^https:\/\//.test(u||'')?escapeHtml(u):'';
+  const a=r.image_credit?escapeHtml(r.image_credit):'', src=url(r.image_source_url), lu=url(r.image_license_url);
+  const site=/wikimedia\.org/.test(r.image_source_url||'')?'Wikimedia Commons':'източник';
+  const parts=[a&&(src?`<a href="${src}" target="_blank" rel="noopener">${a}</a>`:a),
+    r.image_license&&(lu?`<a href="${lu}" target="_blank" rel="noopener">${escapeHtml(r.image_license)}</a>`:escapeHtml(r.image_license)),
+    src&&!a?`<a href="${src}" target="_blank" rel="noopener">${site}</a>`:site].filter(Boolean);
+  return `<div class="rcredit">Примерна снимка: ${parts.join(' · ')}</div>`;
 }
 function openRecipe(id){
   const r=RECIPES.find(x=>x.id===id); if(!r)return;
@@ -622,7 +636,7 @@ function openRecipe(id){
   openModal(`
     <button class="x" style="float:right;margin:-6px -6px 0 0" id="recX">×</button>
     <div style="clear:both"></div>
-    <div class="rhead">${escapeHtml(r.emoji||'🍲')}</div>
+    ${r.image_url?`<div class="rphoto"><img src="${escapeHtml(r.image_url)}" alt="${escapeHtml(r.title)}"></div>${rCredit(r)}`:`<div class="rhead">${escapeHtml(r.emoji||'🍲')}</div>`}
     ${r.is_published?'':'<div style="margin-top:10px;color:#C0392B;font-weight:700;font-size:.85rem">Чернова: вижда я само админът</div>'}
     <h2 style="margin:12px 0 4px">${escapeHtml(r.title)}</h2>
     ${r.summary?`<p style="color:var(--ink-soft);margin:0;line-height:1.5">${escapeHtml(r.summary)}</p>`:''}
