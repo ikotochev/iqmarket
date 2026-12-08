@@ -95,6 +95,26 @@ window.__iqmInstall=null;window.addEventListener('beforeinstallprompt',function(
   /* детайл на продукт */
   .det-img{width:100%;aspect-ratio:16/10;background:var(--surface-2);border-radius:12px;display:grid;place-items:center;overflow:hidden;font-size:3rem}
   .det-img img{width:100%;height:100%;object-fit:contain}
+  /* рецепти */
+  .rcard .img{background:linear-gradient(135deg,var(--surface-2),var(--surface));font-size:3.2rem}
+  .rcard .meta{font-size:.76rem;color:var(--ink-faint)}
+  .rcard .rsum{font-size:.8rem;color:var(--brand);font-weight:700}
+  .rdraft{position:absolute;top:6px;left:6px;background:#C0392B;color:#fff;font-size:.68rem;font-weight:700;padding:2px 7px;border-radius:8px}
+  .rhead{font-size:3.4rem;text-align:center;padding:14px 0 4px;background:var(--surface-2);border-radius:12px}
+  .rmeta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .rmeta span{font-size:.8rem;border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--ink-soft)}
+  .rsec{font-weight:800;margin:18px 0 6px;font-size:1rem}
+  .ritem{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .ritem input{margin-top:3px;width:18px;height:18px;accent-color:var(--brand);flex:none}
+  .ritem .rl{flex:1;min-width:0}
+  .ritem .rn{font-weight:600;font-size:.92rem}
+  .ritem .ra{color:var(--ink-faint);font-size:.82rem}
+  .ritem .rp{font-size:.76rem;color:var(--ink-faint);margin-top:2px}
+  .ritem .rpr{font-weight:800;color:var(--brand);font-size:.88rem;white-space:nowrap}
+  .ritem .rst{font-size:.74rem;color:var(--ink-faint);white-space:nowrap}
+  .rsteps{padding-left:20px;margin:6px 0}
+  .rsteps li{margin:0 0 9px;line-height:1.55;color:var(--ink-soft);font-size:.93rem}
+  .rtip{background:var(--surface-2);border-radius:12px;padding:11px 13px;font-size:.88rem;color:var(--ink-soft);margin-top:10px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
   .card .img{position:relative;aspect-ratio:1;background:var(--surface-2);display:grid;place-items:center;overflow:hidden}
   .fav{position:absolute;top:6px;right:6px;border:none;background:rgba(255,255,255,.92);color:#C0392B;width:30px;height:30px;border-radius:50%;font-size:1.05rem;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25);line-height:1}
@@ -364,7 +384,7 @@ const STRIPE_PK='pk_test_51U7vP9FjuiJdfYLkYQkL6mIHb5PVwLGMZEmEeIq21j77iqRz5h1eaq
 const stripe = (typeof Stripe!=='undefined')? Stripe(STRIPE_PK): null;
 let PM='cash';
 
-const CAT_EMOJI={'Всички':'🛒','Консерви':'🥫','Хранителни':'🍝','За дома':'🧽','Захарни':'🍬','Напитки':'🥤','Млечни':'🥛','Олио и подправки':'🫒','Месо':'🥩','Хляб и сладкиши':'🍫','Замразени':'❄️','Козметика':'🧴','Плодове и зеленчуци':'🥦','Суха храна':'🌾','Зеленчуци':'🥕','Плодове':'🍎'};
+const CAT_EMOJI={'Всички':'🛒','Консерви':'🥫','Хранителни':'🍝','За дома':'🧽','Захарни':'🍬','Напитки':'🥤','Млечни':'🥛','Олио и подправки':'🫒','Месо':'🥩','Хляб и сладкиши':'🍫','Замразени':'❄️','Козметика':'🧴','Плодове и зеленчуци':'🥦','Суха храна':'🌾','Зеленчуци':'🥕','Плодове':'🍎','Рецепти':'🍲'};
 // Фирмени табове (местни производители): виртуални категории веднага след „Всички"
 const BRAND_TABS={
   'Бай Течо':{emoji:'🥓',tagline:'Месокомбинат · местен производител на месни продукти',warehouse:'Месокомбинат Бай Течо',brandKey:'течо'},
@@ -379,6 +399,8 @@ function inCat(p,c){
 const CATALOG_COLS='id, warehouse_id, name, category, price, unit, image_url, description, brand, discount_percent, is_weighted, offer_order, stock_quantity, rating_override, votes_override, warehouses(name, working_hours)';
 
 const FAV_CAT='★ Моят магазин';
+const RECIPE_CAT='Рецепти';   // виртуален раздел: рецепти със съставки от каталога (таблици recipes / recipe_items)
+let RECIPES=[];
 let PRODUCTS=[], CATS=['Всички'], HIDDEN=[], CAT='Всички', SEARCH='';
 let CART=loadCart();       // {product_id: {product, qty}}
 let USER=null, PROFILE=null, ZONE={min_order:0,delivery_fee:0,free_over:0}, FAVS=new Set();
@@ -461,7 +483,10 @@ async function loadCatalog(){
   PRODUCTS=all.filter(p=>!HIDDEN.includes(p.category));
   syncCartWithCatalog();
   const set=[...new Set(PRODUCTS.map(p=>p.category).filter(Boolean))].sort();
-  CATS=['Всички',...Object.keys(BRAND_TABS),...set];
+  await loadRecipes();
+  const rc=(RECIPES.length&&!HIDDEN.includes(RECIPE_CAT))?[RECIPE_CAT]:[];
+  CATS=['Всички',...rc,...Object.keys(BRAND_TABS),...set];
+  if(location.hash==='#recepti'&&rc.length) CAT=RECIPE_CAT;   // пряка връзка: store.html#recepti
   $('status').style.display='none';
   renderCats(); renderGrid();
   mergeServerCart();
@@ -471,7 +496,7 @@ function renderCats(){
   const list = CATS;   // „★ Моят магазин“ е бутон в горната лента
   const fb=$('favBtn'); if(fb) fb.classList.toggle('on',CAT===FAV_CAT);
   $('cats').innerHTML=list.map(c=>{
-    const n= c===FAV_CAT? FAVS.size : (c==='Всички'?PRODUCTS.length:(BRAND_TABS[c]?PRODUCTS.filter(p=>inCat(p,c)).length:(counts[c]||0)));
+    const n= c===FAV_CAT? FAVS.size : c===RECIPE_CAT? RECIPES.length : (c==='Всички'?PRODUCTS.length:(BRAND_TABS[c]?PRODUCTS.filter(p=>inCat(p,c)).length:(counts[c]||0)));
     const emo= c===FAV_CAT? '' : (BRAND_TABS[c]?BRAND_TABS[c].emoji:(CAT_EMOJI[c]||'🏷️'));
     return `<button class="catlink ${c===CAT?'active':''}" data-c="${c}">${emo} <span>${c}</span><span class="cnt">${n}</span></button>`;
   }).join('');
@@ -480,6 +505,7 @@ function renderCats(){
   $('catCur').textContent=(ce?ce+' ':'')+CAT;
 }
 function renderGrid(){
+  if(CAT===RECIPE_CAT){renderRecipes();return;}
   let list=PRODUCTS;
   if(CAT===FAV_CAT) list=list.filter(p=>FAVS.has(p.id));
   else if(CAT!=='Всички') list=list.filter(p=>inCat(p,CAT));
@@ -527,6 +553,102 @@ function renderGrid(){
   $('grid').querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>changeQty(b.dataset.dec,-1));
   $('grid').querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>openDetail(b.dataset.detail));
   $('grid').querySelectorAll('[data-fav]').forEach(b=>b.onclick=(e)=>{e.stopPropagation();toggleFav(b.dataset.fav);});
+}
+
+// ---------- рецепти ----------
+async function loadRecipes(){
+  try{
+    const {data,error}=await sb.from('recipes')
+      .select('id,title,summary,emoji,servings,time_min,difficulty,steps,tips,is_published,sort_order,recipe_items(pos,label,amount,product_id,cart_qty,optional,pantry)')
+      .order('sort_order',{ascending:true,nullsFirst:false}).order('title');
+    if(error)throw error;
+    RECIPES=(data||[]).map(r=>({...r,recipe_items:(r.recipe_items||[]).sort((a,b)=>a.pos-b.pos)}));
+  }catch(e){RECIPES=[];}            // без таблица/мрежа → просто няма раздел „Рецепти“
+}
+// състояние на съставка спрямо каталога: buy (може в кошницата), soon (без цена), oos (изчерпан), none (няма го в магазина)
+function rItem(it){
+  const p=it.product_id? PRODUCTS.find(x=>x.id===it.product_id): null;
+  if(!p) return {p:null,st:'none',qty:0,sum:0};
+  if(oos(p)) return {p,st:'oos',qty:0,sum:0};
+  if(discounted(p)<=0) return {p,st:'soon',qty:0,sum:0};
+  const s=step(p), want=Number(it.cart_qty)||s, qty=Math.max(s,Math.round(want/s)*s);
+  return {p,st:'buy',qty,sum:discounted(p)*qty};
+}
+const rDefault=it=>!it.optional&&!it.pantry;   // отметнато по подразбиране
+function rTotals(r){let n=0,sum=0;for(const it of r.recipe_items){if(!rDefault(it))continue;const x=rItem(it);if(x.st==='buy'){n++;sum+=x.sum;}}return {n,sum};}
+function renderRecipes(){
+  let list=RECIPES;
+  if(SEARCH.trim()){const q=SEARCH.trim().toLowerCase();
+    list=list.filter(r=>(r.title||'').toLowerCase().includes(q)||r.recipe_items.some(i=>(i.label||'').toLowerCase().includes(q)));}
+  LAST_COUNT=list.length;
+  const banner=SEARCH.trim()?'':`<div class="brandbanner" style="grid-column:1/-1"><span class="bi">🍲</span><div><div class="bn">Рецепти</div><div class="bt">Избери ястие и добави продуктите за него в кошницата с едно натискане</div></div></div>`;
+  if(!list.length){$('grid').innerHTML=banner+'<div class="center" style="grid-column:1/-1">Няма намерени рецепти</div>';return;}
+  $('grid').innerHTML=banner+list.map(r=>{
+    const t=rTotals(r);
+    const meta=[r.time_min?`⏱ ${r.time_min} мин`:'',r.servings?`👥 ${r.servings} порции`:''].filter(Boolean).join(' · ');
+    return `<div class="card rcard">
+      <div class="img" data-recipe="${r.id}">${escapeHtml(r.emoji||'🍲')}${r.is_published?'':'<span class="rdraft">Чернова</span>'}</div>
+      <div class="body">
+        <div class="name" data-recipe="${r.id}">${escapeHtml(r.title)}</div>
+        <div class="meta">${meta}${r.difficulty?' · '+escapeHtml(r.difficulty):''}</div>
+        <div class="rsum">${t.n?`${t.n} ${t.n===1?'продукт':'продукта'} · ${money(t.sum)}`:'<span class="muted" style="font-weight:600">Продуктите — скоро</span>'}</div>
+        <div class="addrow"><button class="add" data-recipe="${r.id}">Виж рецептата</button></div>
+      </div></div>`;
+  }).join('');
+  $('grid').querySelectorAll('[data-recipe]').forEach(b=>b.onclick=()=>openRecipe(b.dataset.recipe));
+}
+function openRecipe(id){
+  const r=RECIPES.find(x=>x.id===id); if(!r)return;
+  const row=(it,i)=>{
+    const x=rItem(it);
+    const right= x.st==='buy'? `<div class="rpr">${money(x.sum)}</div>`
+               : x.st==='soon'? `<div class="rst">очаквайте цена</div>`
+               : x.st==='oos'? `<div class="rst">изчерпан</div>` : '';
+    const prod= x.p? `<div class="rp">${escapeHtml(x.p.name)}${x.st==='buy'?` · ${fmtQty(x.qty)} ${unitLabel(x.p)}`:''}</div>`
+              : `<div class="rp">още го нямаме в магазина</div>`;
+    return `<label class="ritem">
+      <input type="checkbox" data-ri="${i}" ${x.st==='buy'?(rDefault(it)?'checked':''):'disabled'}>
+      <div class="rl"><div class="rn">${escapeHtml(it.label)}${it.optional?' <span class="muted" style="font-weight:400;font-size:.8rem">(по желание)</span>':''} <span class="ra">· ${escapeHtml(it.amount||'')}</span></div>${prod}</div>
+      ${right}</label>`;
+  };
+  const items=r.recipe_items.map((it,i)=>({it,i}));
+  const main=items.filter(o=>!o.it.pantry), pantry=items.filter(o=>o.it.pantry);
+  const anySoon=items.some(o=>['soon','oos'].includes(rItem(o.it).st));
+  const meta=[r.time_min?`⏱ ${r.time_min} мин`:'',r.servings?`👥 ${r.servings} порции`:'',r.difficulty?`👩‍🍳 ${escapeHtml(r.difficulty)}`:''].filter(Boolean).map(s=>`<span>${s}</span>`).join('');
+  openModal(`
+    <button class="x" style="float:right;margin:-6px -6px 0 0" id="recX">×</button>
+    <div style="clear:both"></div>
+    <div class="rhead">${escapeHtml(r.emoji||'🍲')}</div>
+    ${r.is_published?'':'<div style="margin-top:10px;color:#C0392B;font-weight:700;font-size:.85rem">Чернова: вижда я само админът</div>'}
+    <h2 style="margin:12px 0 4px">${escapeHtml(r.title)}</h2>
+    ${r.summary?`<p style="color:var(--ink-soft);margin:0;line-height:1.5">${escapeHtml(r.summary)}</p>`:''}
+    <div class="rmeta">${meta}</div>
+    <div class="rsec">Продукти за ${r.servings||4} порции</div>
+    ${main.map(o=>row(o.it,o.i)).join('')}
+    ${pantry.length?`<div class="rsec" style="font-size:.9rem">Обикновено ги имаш вкъщи <span class="muted" style="font-weight:400">— отметни, ако ти трябват</span></div>${pantry.map(o=>row(o.it,o.i)).join('')}`:''}
+    ${anySoon?'<p class="muted" style="font-size:.8rem;margin:8px 0 0">Продуктите с „очаквайте цена“ ще можеш да добавиш, щом им сложим цена.</p>':''}
+    <div style="margin-top:14px"><button class="big" id="recAdd"></button></div>
+    <div class="rsec">Приготвяне</div>
+    <ol class="rsteps">${(r.steps||[]).map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ol>
+    ${r.tips?`<div class="rtip">💡 ${escapeHtml(r.tips)}</div>`:''}
+  `);
+  $('recX').onclick=closeModal;
+  const btn=$('recAdd');
+  const picked=()=>[...$('sheet').querySelectorAll('[data-ri]:checked')].map(c=>r.recipe_items[+c.dataset.ri]);
+  const upd=()=>{const sel=picked().map(rItem).filter(x=>x.st==='buy');const sum=sel.reduce((s,x)=>s+x.sum,0);
+    btn.disabled=!sel.length; btn.style.opacity=sel.length?'':'.5';
+    btn.textContent=sel.length?`🛒 Добави ${sel.length} ${sel.length===1?'продукт':'продукта'} · ${money(sum)}`:'Няма избрани продукти';};
+  $('sheet').querySelectorAll('[data-ri]').forEach(c=>c.onchange=upd); upd();
+  btn.onclick=()=>{
+    const sel=picked().map(rItem).filter(x=>x.st==='buy'); if(!sel.length)return;
+    for(const x of sel){
+      const s=step(x.p), cur=CART[x.p.id];
+      if(cur){cur.product=x.p;cur.qty=Math.round((cur.qty+x.qty)*1000)/1000;}
+      else CART[x.p.id]={product:x.p,qty:Math.round(x.qty/s)*s};
+    }
+    saveCart();renderCart();closeModal();
+    toast(`${sel.length} ${sel.length===1?'продукт':'продукта'} за „${r.title}“ ${sel.length===1?'е':'са'} в кошницата`);
+  };
 }
 
 // ---------- детайл на продукт ----------
