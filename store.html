@@ -271,7 +271,7 @@ window.__iqmInstall=null;window.addEventListener('beforeinstallprompt',function(
   .toolbar .side{position:relative;top:auto;z-index:auto;margin:0;padding:0;background:none}
   .toolbar .side.open .catlist{left:0;right:0}
   .paysel.themes{display:grid;grid-template-columns:1fr 1fr}
-  /* ★ Моят магазин в горната лента */
+  /* 🧺 Моят рафт в горната лента */
   #favBtn,#recBtn{font-size:1rem}
   #favBtn .lbl2,#recBtn .lbl2{margin-left:6px}
   #favBtn.on,#recBtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -309,7 +309,7 @@ var _v=localStorage.getItem(_d?'iqm_bgv_dark':'iqm_bgv_light');if(_v){_v=JSON.pa
     <span class="spacer"></span>
     <button class="hbtn cart-btn" id="newsBtn" title="Известия и анкети">🔔<span class="badge" id="newsBadge" hidden>0</span></button>
     <button class="hbtn" id="recBtn" title="Рецепти" aria-label="Рецепти" style="display:none">🍲<span class="lbl2">Рецепти</span></button>
-    <button class="hbtn" id="favBtn" title="Моят магазин" aria-label="Моят магазин">★<span class="lbl2">Моят магазин</span></button>
+    <button class="hbtn" id="favBtn" title="Моят рафт" aria-label="Моят рафт">🧺<span class="lbl2">Моят рафт</span></button>
     <button class="hbtn" id="accountBtn">Вход</button>
     <button class="hbtn cart-btn" id="cartBtn" aria-label="Кошница">🛒 <span class="lbl">Кошница</span>
       <span class="badge" id="cartBadge" hidden>0</span>
@@ -400,7 +400,7 @@ function inCat(p,c){
 }
 const CATALOG_COLS='id, warehouse_id, name, category, price, unit, image_url, description, brand, discount_percent, is_weighted, offer_order, stock_quantity, rating_override, votes_override, warehouses(name, working_hours)';
 
-const FAV_CAT='★ Моят магазин';
+const FAV_CAT='🧺 Моят рафт';
 const RECIPE_CAT='Рецепти';   // виртуален раздел: рецепти със съставки от каталога (таблици recipes / recipe_items)
 let RECIPES=[];
 let PRODUCTS=[], CATS=['Всички'], HIDDEN=[], CAT='Всички', SEARCH='';
@@ -487,7 +487,7 @@ async function loadCatalog(){
   const set=[...new Set(PRODUCTS.map(p=>p.category).filter(Boolean))].sort();
   await loadRecipes();
   const hasRec=RECIPES.length>0&&!HIDDEN.includes(RECIPE_CAT);
-  $('recBtn').style.display=hasRec?'':'none';               // „🍲 Рецепти“ е бутон в горната лента (до „★“)
+  $('recBtn').style.display=hasRec?'':'none';               // „🍲 Рецепти“ е бутон в горната лента (до „🧺“)
   CATS=['Всички',...Object.keys(BRAND_TABS),...set];
   if(location.hash==='#recepti'&&hasRec) CAT=RECIPE_CAT;   // пряка връзка: store.html#recepti
   $('status').style.display='none';
@@ -496,7 +496,7 @@ async function loadCatalog(){
 }
 function renderCats(){
   const counts={}; PRODUCTS.forEach(p=>counts[p.category]=(counts[p.category]||0)+1);
-  const list = CATS;   // „★ Моят магазин“ е бутон в горната лента
+  const list = CATS;   // „🧺 Моят рафт“ е бутон в горната лента
   const fb=$('favBtn'); if(fb) fb.classList.toggle('on',CAT===FAV_CAT);
   const rb=$('recBtn'); if(rb) rb.classList.toggle('on',CAT===RECIPE_CAT);
   $('cats').innerHTML=list.map(c=>{
@@ -522,7 +522,7 @@ function renderGrid(){
     list=[...list].sort((a,b)=>{const pa=discounted(a),pb=discounted(b);if((pa>0)!==(pb>0))return pa>0?-1:1;return k*(pa-pb);});}
   if(SEARCH.trim()){const q=SEARCH.trim().toLowerCase();list=list.filter(p=>(p.name||'').toLowerCase().includes(q));}
   LAST_COUNT=list.length;
-  if(CAT===FAV_CAT && !list.length){$('grid').innerHTML='<div class="center">Твоят магазин е празен.<br>Натисни ♡ на продукт, за да го добавиш тук за бърза поръчка.</div>';return;}
+  if(CAT===FAV_CAT && !list.length){$('grid').innerHTML='<div class="center">Твоят рафт е празен.<br>Натисни ♡ на продукт, за да го добавиш тук за бърза поръчка.</div>';return;}
   if(!list.length){$('grid').innerHTML='<div class="center">Няма намерени продукти</div>';return;}
   const bt=BRAND_TABS[CAT];
   const banner= bt&&!SEARCH.trim()? `<div class="brandbanner" style="grid-column:1/-1"><span class="bi">${bt.emoji}</span><div><div class="bn">${CAT}</div><div class="bt">${bt.tagline}</div></div></div>` : '';
@@ -540,7 +540,7 @@ function renderGrid(){
       : inCart
       ? `<div class="stepper"><button data-dec="${p.id}">−</button><span class="q">${fmtQty(inCart.qty)} ${unitLabel(p)}</span><button data-inc="${p.id}">＋</button></div>`
       : `<button class="add" data-add="${p.id}">Добави</button>`;
-    const heart=PROFILE?`<button class="fav ${FAVS.has(p.id)?'on':''}" data-fav="${p.id}" title="Моят магазин">${FAVS.has(p.id)?'♥':'♡'}</button>`:'';
+    const heart=PROFILE?`<button class="fav ${FAVS.has(p.id)?'on':''}" data-fav="${p.id}" title="Сложи на „Моят рафт“">${FAVS.has(p.id)?'♥':'♡'}</button>`:'';
     const rating=(p.rating_override||p.votes_override)?`<div style="font-size:.8rem;line-height:1">${stars(p.rating_override)} <span class="muted">(${p.votes_override||0})</span></div>`:'';
     return `<div class="card">
       <div class="img" data-detail="${p.id}">${img}${heart}</div>
@@ -714,7 +714,7 @@ function changeQty(id,dir){const it=CART[id];if(!it)return;if(dir>0&&oos(it.prod
 async function toggleFav(id){
   if(!USER){authModal('login');return;}
   if(FAVS.has(id)){FAVS.delete(id);sb.from('quick_order_items').delete().eq('client_id',USER.id).eq('product_id',id);}
-  else{FAVS.add(id);sb.from('quick_order_items').upsert({client_id:USER.id,product_id:id,qty:1},{onConflict:'client_id,product_id'});toast('Добавено в „Моят магазин"');}
+  else{FAVS.add(id);sb.from('quick_order_items').upsert({client_id:USER.id,product_id:id,qty:1},{onConflict:'client_id,product_id'});toast('Сложено на „Моят рафт“');}
   renderGrid();renderCats();
 }
 function cartArr(){return Object.values(CART);}
@@ -1260,7 +1260,7 @@ function howModal(back){
   const steps=[
     ['Разгледай каталога','Търси продукт в полето горе или избери категория. До търсачката можеш да подредиш продуктите по цена.'],
     ['Добави в кошницата','Натисни „Добави“ на продукта, после променяй количеството с − и ＋. Продуктите на килограм вървят през 0,5 кг.'],
-    ['Моят магазин','Влез в профила си и натисни ♡ на продукт. Така редовните покупки са винаги на едно място: бутонът ★ в горната лента.'],
+    ['Моят рафт','Влез в профила си и натисни ♡ на продукт. Така редовните покупки са винаги на едно място: бутонът 🧺 в горната лента.'],
     ['Поръчай','Кошницата е горе вдясно. Минималната поръчка зависи от населеното място. Таксата за доставка намалява с всяко добавено евро и над определена сума е безплатна: виждаш я на живо в лентата горе. Избираш час за доставка (по желание) и плащане в брой или с карта.'],
     ['Следи поръчката','В „Профил → Моите поръчки“ виждаш статуса. Той се обновява сам, а когато доставчикът тръгне, виждаш колко е далеч от теб.'],
     ['Новини и анкети','Камбанката 🔔 горе показва обяви, промоции и анкети. Гласувай и виж резултатите веднага.'],
@@ -1531,7 +1531,7 @@ $('sort').onchange=e=>{SORT=e.target.value;renderGrid();};
 $('howLink').onclick=e=>{e.preventDefault();howModal();};
 $('catBtn').onclick=()=>setCatMenu(!catMenuOpen());
 $('favBtn').onclick=()=>{
-  if(!PROFILE){toast('Влез, за да виждаш „Моят магазин“');authModal('login');return;}
+  if(!PROFILE){toast('Влез, за да виждаш „Моят рафт“');authModal('login');return;}
   CAT = CAT===FAV_CAT ? 'Всички' : FAV_CAT;      // второ натискане → обратно към всички
   SEARCH=''; $('search').value=''; setCatMenu(false);
   renderCats(); renderGrid(); window.scrollTo({top:0,behavior:'smooth'});
