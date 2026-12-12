@@ -74,6 +74,18 @@
   dialog input{width:100%;padding:10px;margin:10px 0;border:1px solid var(--line);border-radius:8px;font-size:1.1rem;background:var(--bg);color:var(--ink)}
   dialog .row{display:flex;gap:8px}dialog .row button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
   dialog .row .ok{background:var(--brand);color:#fff;border:0}
+  .addp{width:100%;padding:12px;margin-bottom:14px;border-radius:10px;border:2px dashed var(--brand);background:transparent;color:var(--brand);font-weight:800;font-size:1rem}
+  .pend{display:inline-block;background:var(--warn);color:#fff;border-radius:10px;padding:2px 8px;font-size:.72rem;font-weight:700;margin-left:6px;vertical-align:middle}
+  .pp.wd{border-color:var(--danger);color:var(--danger);margin-left:6px}
+  #np{max-height:92vh;overflow:auto}
+  #np .fl{display:block;font-size:.8rem;color:var(--ink-soft);margin-top:8px}
+  #np .fl input,#np .fl select{width:100%;padding:10px;margin:4px 0 0;border:1px solid var(--line);border-radius:8px;font-size:1rem;background:var(--bg);color:var(--ink);font-family:inherit}
+  #np .note{color:var(--ink-soft);font-size:.82rem;margin-top:4px}
+  #np .row{margin-top:12px}
+  .phb{display:flex;align-items:center;gap:10px;margin-top:6px}
+  .phb img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .phb button{border:1px dashed var(--brand);color:var(--brand);background:transparent;border-radius:8px;padding:10px 12px;font-weight:700}
+  .thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);float:left;margin:2px 10px 0 0}
 </style>
 </head>
 <body>
@@ -85,6 +97,18 @@
 <div id="toast"></div>
 <dialog id="dlg"><div id="dlgT" style="font-weight:700"></div><div id="dlgS" style="color:var(--ink-soft);font-size:.9rem"></div>
   <input id="dlgI" inputmode="decimal" placeholder="кг"><div class="row"><button id="dlgNo">Отказ</button><button class="ok" id="dlgOk">Запиши</button></div></dialog>
+<dialog id="np"><div style="font-weight:700;font-size:1.05rem">➕ Нов продукт</div>
+  <div class="note">Продуктът се появява в магазина веднага. IQ Market ще го прегледа.</div>
+  <label class="fl">Име на продукта *<input id="npN" maxlength="120" placeholder="напр. Сирене краве 400 г" autocomplete="off"></label>
+  <label class="fl">Марка<input id="npB" maxlength="60" placeholder="по избор" autocomplete="off"></label>
+  <label class="fl">Категория *<select id="npC"></select></label>
+  <label class="fl">Продава се на<select id="npU"><option value="бр">брой (бр.)</option><option value="пак">пакет (пак.)</option><option value="кг">килограм — претегля се при поръчка</option></select></label>
+  <label class="fl"><span id="npPL">Вашата цена за 1 бр. (без надценка) *</span><input id="npP" inputmode="decimal" placeholder="напр. 2,40" autocomplete="off"></label>
+  <label class="fl" style="margin-bottom:0">Снимка (по избор)</label>
+  <div class="phb"><img id="npI" alt="" hidden><button type="button" id="npPh">📷 Снимай или избери</button></div>
+  <div class="err" id="npE"></div>
+  <div class="row"><button id="npNo">Отказ</button><button class="ok" id="npOk">Изпрати</button></div></dialog>
+<input type="file" id="phF" accept="image/*" hidden>
 <audio id="snd" src="sklad-alarm.ogg" preload="auto"></audio>
 <script>
 const sb=supabase.createClient('https://opmnvrwnsqblyrtlogcj.supabase.co','sb_publishable_UFfbSRU_PyRjPYguKutlyg_d6QS56hn');
@@ -258,15 +282,94 @@ async function loadProd(){
 function renderProd(){
   const q=PQ.trim().toLowerCase();
   const rows=PROD.filter(p=>!q||p.name.toLowerCase().includes(q));
-  const out=PROD.filter(p=>!p.in_stock).length;
-  let cat=null,html='';
-  rows.forEach(p=>{
-    if(p.category!==cat){cat=p.category;html+=`<div class="cat">${esc(cat||'Без категория')}</div>`;}
+  const out=PROD.filter(p=>!p.in_stock).length,pend=PROD.filter(p=>p.pending).length;
+  const row=p=>{
     const pp=+p.purchase_price>0;
-    html+=`<div class="pr ${p.in_stock?'':'out'}"><span>${esc(p.name)}<br><button class="pp ${pp?'':'none'}" onclick="setPrice('${p.id}')">${pp?eur(p.purchase_price)+(p.unit?' / '+esc(p.unit):''):'Задай цена'} ✎</button></span><button class="tg ${p.in_stock?'':'out'}" onclick="toggleProd('${p.id}')">${p.in_stock?'Наличен':'Изчерпан'}</button></div>`;
+    const img=p.pending&&p.image_url?`<img class="thumb" src="${esc(p.image_url)}" alt="">`:'';
+    return `<div class="pr ${p.in_stock?'':'out'}"><span>${img}${esc(p.name)}${p.pending?'<span class="pend">🆕 нов</span>':''}<br><button class="pp ${pp?'':'none'}" onclick="setPrice('${p.id}')">${pp?eur(p.purchase_price)+(p.unit?' / '+esc(p.unit):''):'Задай цена'} ✎</button>${p.pending?`<button class="pp" style="margin-left:6px" onclick="photoProd('${p.id}')">📷 ${p.image_url?'Смени снимката':'Снимка'}</button><button class="pp wd" onclick="withdrawProd('${p.id}')">Махни</button>`:''}</span><button class="tg ${p.in_stock?'':'out'}" onclick="toggleProd('${p.id}')">${p.in_stock?'Наличен':'Изчерпан'}</button></div>`;
+  };
+  let cat=null,html='';
+  const waiting=rows.filter(p=>p.pending);
+  if(waiting.length)html+=`<div class="cat">🆕 Нови — в магазина са, IQ Market ще ги прегледа (${waiting.length})</div>`+waiting.map(row).join('');
+  rows.filter(p=>!p.pending).forEach(p=>{
+    if(p.category!==cat){cat=p.category;html+=`<div class="cat">${esc(cat||'Без категория')}</div>`;}
+    html+=row(p);
   });
-  $('app').innerHTML=tabs()+`<div class="hf"><div class="q"><label>Търси продукт (${PROD.length}, изчерпани: ${out})</label><input id="pQ" value="${esc(PQ)}" placeholder="име на продукт"></div></div><div class="card">${html||'<div class="empty">Няма продукти.</div>'}</div>`;
+  $('app').innerHTML=tabs()+`<button class="addp" onclick="newProd()">➕ Нов продукт</button><div class="hf"><div class="q"><label>Търси продукт (${PROD.length}, изчерпани: ${out}${pend?', нови: '+pend:''})</label><input id="pQ" value="${esc(PQ)}" placeholder="име на продукт"></div></div><div class="card">${html||'<div class="empty">Няма продукти.</div>'}</div>`;
   $('pQ').oninput=e=>{PQ=e.target.value;const c=e.target.selectionStart;renderProd();const n=$('pQ');n.focus();n.setSelectionRange(c,c);};
+}
+// ---- нов продукт (влиза веднага в магазина; IQ Market го преглежда) + снимка ----
+const CATS=['Бебешки','За дома','Замразени','Захарни','Зеленчуци','Козметика','Консерви','Месо','Млечни','Напитки','Олио и подправки','Плодове','Снаксове и ядки','Сосове','Суха храна','Тютюн и вейп','Хляб и сладкиши','Хранителни'];
+const UNIT_L={'бр':'1 бр.','пак':'1 пакет','кг':'1 кг'};
+function newProd(){
+  const all=[...new Set([...PROD.map(p=>p.category),...CATS])].filter(c=>c&&c!=='Пазарувай на едро').sort((a,b)=>a.localeCompare(b,'bg'));
+  $('npC').innerHTML='<option value="">— избери —</option>'+all.map(c=>`<option>${esc(c)}</option>`).join('');
+  ['npN','npB','npP'].forEach(i=>$(i).value='');$('npU').value='бр';$('npU').onchange();$('npE').textContent='';$('npOk').disabled=false;
+  NP_PHOTO=null;$('npI').hidden=true;$('npI').removeAttribute('src');$('npPh').textContent='📷 Снимай или избери';
+  $('np').showModal();$('npN').focus();
+}
+$('npU').onchange=()=>{$('npPL').textContent='Вашата цена за '+UNIT_L[$('npU').value]+' (без надценка) *';};
+$('npNo').onclick=()=>$('np').close();
+$('npOk').onclick=async()=>{
+  const err=m=>{$('npE').textContent=m;};
+  const name=$('npN').value.trim().replace(/\s+/g,' '),brand=$('npB').value.trim(),cat=$('npC').value,unit=$('npU').value;
+  const price=parseFloat($('npP').value.replace(',','.'));
+  if(name.length<3)return err('Напиши името на продукта (поне 3 знака).');
+  if(!cat)return err('Избери категория.');
+  if(!(price>0)||price>10000)return err('Напиши цената, напр. 2,40');
+  if(PROD.some(p=>p.name.toLowerCase()===name.toLowerCase()))return err('Вече има продукт с това име.');
+  $('npOk').disabled=true;$('npOk').textContent='Изпращане…';
+  const {data:pid,error}=await sb.rpc('warehouse_add_product',{p_name:name,p_category:cat,p_unit:unit,p_is_weighted:unit==='кг',p_purchase_price:price,p_brand:brand||null});
+  if(error){$('npOk').disabled=false;$('npOk').textContent='Изпрати';return err(error.message);}
+  let msg='Добавен в магазина.';
+  if(NP_PHOTO){const e=await uploadPhoto(pid,NP_PHOTO);if(e)msg='Продуктът е добавен, но снимката не се качи ('+e+'). Пробвай пак от „📷 Снимка“.';}
+  $('npOk').disabled=false;$('npOk').textContent='Изпрати';
+  $('np').close();toast(msg);PQ='';loadProd();
+};
+// снимка: намалена до 1000 px JPEG в браузъра (снимките от телефона са 3–12 MB, лимитът е 5 MB)
+let NP_PHOTO=null,PH_TARGET=null;
+function shrink(file){
+  return new Promise((res,rej)=>{
+    if(!file||!/^image\//.test(file.type||'image/'))return rej(new Error('Файлът не е снимка'));
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      const k=Math.min(1,1000/Math.max(im.naturalWidth,im.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b=>b?res(b):rej(new Error('Снимката не може да се обработи')),'image/jpeg',0.85);
+    };
+    im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Неподдържан формат на снимката'));};
+    im.src=url;
+  });
+}
+async function uploadPhoto(pid,blob){
+  const path=`sklad/${WH}/${pid}-${Date.now()}.jpg`;
+  const up=await sb.storage.from('product-images').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+  if(up.error)return up.error.message;
+  const {error}=await sb.rpc('warehouse_set_product_image',{p_product_id:pid,p_path:path});
+  return error?error.message:null;
+}
+$('npPh').onclick=()=>{PH_TARGET='new';$('phF').value='';$('phF').click();};
+function photoProd(id){PH_TARGET=id;$('phF').value='';$('phF').click();}
+$('phF').onchange=async()=>{
+  const f=$('phF').files[0];if(!f)return;
+  let blob;try{blob=await shrink(f);}catch(e){if(PH_TARGET==='new')$('npE').textContent=e.message;else toast(e.message);return;}
+  if(PH_TARGET==='new'){
+    NP_PHOTO=blob;$('npI').src=URL.createObjectURL(blob);$('npI').hidden=false;$('npPh').textContent='📷 Смени';$('npE').textContent='';
+    return;
+  }
+  const id=PH_TARGET;toast('Качване на снимката…');
+  const e=await uploadPhoto(id,blob);
+  if(e){toast('Снимката не се качи: '+e);return;}
+  toast('Снимката е сложена');loadProd();
+};
+async function withdrawProd(id){
+  const p=PROD.find(x=>x.id===id);
+  if(!confirm(`Да махна ли „${p.name}“ от магазина?`))return;
+  const {error}=await sb.rpc('warehouse_withdraw_product',{p_product_id:id});
+  if(error){toast('Грешка: '+error.message);return;}
+  PROD=PROD.filter(x=>x.id!==id);toast('Махнат от магазина');renderProd();
 }
 async function toggleProd(id){
   const p=PROD.find(x=>x.id===id);const want=!p.in_stock;
